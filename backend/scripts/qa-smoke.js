@@ -62,12 +62,12 @@ function contentType(file) {
   }[extension] || "application/octet-stream";
 }
 
-function proxyApi(req, res) {
+function proxyApi(req, res, upstreamPath = req.url) {
   const upstream = http.request({
     hostname: "127.0.0.1",
     port: backendPort,
     method: req.method,
-    path: req.url,
+    path: upstreamPath,
     headers: {
       ...req.headers,
       host: `127.0.0.1:${backendPort}`,
@@ -98,6 +98,10 @@ function staticServer() {
       return;
     }
     const pathname = decodeURIComponent(new URL(req.url || "/", frontendOrigin).pathname);
+    if (pathname === "/sitemap.xml" || pathname.startsWith("/sitemaps/") || /^\/(models|scenes)\/[^/]+\/?$/.test(pathname)) {
+      proxyApi(req, res, `/api/seo${req.url}`);
+      return;
+    }
     const requested = path.resolve(buildRoot, `.${pathname}`);
     const insideBuild = requested === buildRoot || requested.startsWith(`${buildRoot}${path.sep}`);
     let file = insideBuild && fs.existsSync(requested) && fs.statSync(requested).isFile()
@@ -1204,6 +1208,7 @@ async function main() {
       PORT: String(backendPort),
       CLIENT_URL: frontendOrigin,
       PUBLIC_BASE_URL: backendOrigin,
+      SEO_FRONTEND_ORIGIN: frontendOrigin,
       CORS_ORIGINS: frontendOrigin,
       MONGO_URI: "",
       MONGO_CORE_URI: "",
@@ -1334,9 +1339,11 @@ async function main() {
     }
 
     browser = await chromium.launch(browserLaunchOptions());
-    await verify3D66BrowserSessions(browser);
-    await verify3D66SketchUp(browser);
-    await verify3D66UnsignedCad(browser);
+    if (!modelLoginOnly) {
+      await verify3D66BrowserSessions(browser);
+      await verify3D66SketchUp(browser);
+      await verify3D66UnsignedCad(browser);
+    }
     const errors = [];
     const externalFailures = [];
     const slowest = [];
@@ -1383,8 +1390,8 @@ async function main() {
         if (!response?.ok()) throw new Error(`${viewport.name} ${route} returned HTTP ${response?.status()}`);
         await page.waitForSelector("#root", { state: "visible" });
         if (route === "/models") {
-          await page.locator(".modelLoginGate").waitFor({ state: "visible" });
-          if (await page.locator(".marketSortControl").count()) throw new Error("Guest Model route exposed the catalog");
+          await page.locator(".marketSortControl").waitFor({ state: "visible" });
+          if (await page.locator(".modelLoginGate").count()) throw new Error("Guest Model route still requires login to preview");
         }
         const text = (await page.locator("#root").innerText()).trim();
         if (!text) throw new Error(`${viewport.name} ${route} rendered an empty root`);

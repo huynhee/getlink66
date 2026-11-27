@@ -222,6 +222,10 @@ marketplaceModelSchema.index(
   },
 );
 marketplaceModelSchema.index({ assetType: 1, isPublished: 1, metadataStatus: 1, fileStatus: 1, createdAt: -1 });
+marketplaceModelSchema.index(
+  { assetType: 1, isPublished: 1, metadataStatus: 1, fileStatus: 1, _id: 1 },
+  { name: "public_sitemap_id_scan" },
+);
 marketplaceModelSchema.index({ assetType: 1, isPublished: 1, metadataStatus: 1, fileStatus: 1, sourceAssetIdSort: -1, _id: -1 });
 marketplaceModelSchema.index({ assetType: 1, isPublished: 1, metadataStatus: 1, fileStatus: 1, downloadCount: -1, createdAt: -1 });
 marketplaceModelSchema.index({ popularity24h: 1 });

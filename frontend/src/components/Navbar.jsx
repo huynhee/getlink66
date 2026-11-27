@@ -370,11 +370,11 @@ export default function Navbar({
                   <button
                     key={key}
                     className={page === key ? "active" : ""}
-                    onMouseEnter={key === "models" && user ? warmModelCatalog : key === "scenes" ? warmSceneCatalog : undefined}
-                    onFocus={key === "models" && user ? warmModelCatalog : key === "scenes" ? warmSceneCatalog : undefined}
+                    onMouseEnter={key === "models" ? warmModelCatalog : key === "scenes" ? warmSceneCatalog : undefined}
+                    onFocus={key === "models" ? warmModelCatalog : key === "scenes" ? warmSceneCatalog : undefined}
                     onClick={() => {
-                      if (!user && key !== "guide") {
-                        window.location.href = googleHref(key === "models" ? "/models" : "/");
+                      if (!user && !["guide", "models", "scenes"].includes(key)) {
+                        window.location.href = googleHref("/");
                       } else if (key === "guide") {
                         goPath("/guide");
                       } else if (key === "models") {

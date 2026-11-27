@@ -148,6 +148,7 @@ const { default: guideRoutes } = await import("./src/routes/guideRoutes.js");
 const { default: notificationRoutes } = await import("./src/routes/notificationRoutes.js");
 const { default: referralRoutes } = await import("./src/routes/referralRoutes.js");
 const { default: marketplaceRoutes } = await import("./src/routes/marketplaceRoutes.js");
+const { default: marketplaceSeoRoutes } = await import("./src/routes/marketplaceSeoRoutes.js");
 const { default: pluginRoutes } = await import("./src/routes/pluginRoutes.js");
 const { default: pluginActivationRoutes } = await import("./src/routes/pluginActivationRoutes.js");
 const { default: membershipRoutes } = await import("./src/routes/membershipRoutes.js");
@@ -319,6 +320,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
 }
 
 app.use(passport.initialize());
+app.use("/api/seo", marketplaceSeoRoutes);
 app.use(jwtAuth);
 app.use(requestGuard);
 const { publicPluginDownloads, publicPluginReleaseFile } = await import("./src/controllers/pluginReleaseController.js");

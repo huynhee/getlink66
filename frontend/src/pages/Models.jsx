@@ -7,6 +7,7 @@ import SiteFooter from "../components/SiteFooter.jsx";
 import MarketplaceFacetIcon from "../components/MarketplaceFacetIcon.jsx";
 import { triggerBackgroundDownload } from "../utils/downloadWindow.js";
 import { useMarketplacePrices } from "../utils/useMarketplacePrices.js";
+import { applyMarketplaceAssetSeo, publicAssetBootstrap } from "../utils/marketplaceSeo.js";
 
 const EMPTY_FILTERS = {
   style: [],
@@ -2059,7 +2060,7 @@ function ModelDetailPage({ slug, user, language, onNavigate, onUserChange, asset
   const marketplacePrices = useMarketplacePrices();
   const segment = catalogSegment(assetType);
   const noun = catalogNoun(assetType, language);
-  const [model, setModel] = useState(null);
+  const [model, setModel] = useState(() => publicAssetBootstrap(assetType, slug));
   const [recommendedModels, setRecommendedModels] = useState([]);
   const [expandedRecommendations, setExpandedRecommendations] = useState([]);
   const [recommendationInfo, setRecommendationInfo] = useState({ total: 0, hasMore: false });
@@ -2089,10 +2090,11 @@ function ModelDetailPage({ slug, user, language, onNavigate, onUserChange, asset
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const bootstrap = publicAssetBootstrap(assetType, slug);
+    setLoading(!bootstrap);
     setMessage("");
     setError("");
-    setModel(null);
+    setModel(bootstrap);
     setRecommendedModels([]);
     setExpandedRecommendations([]);
     setRecommendationInfo({ total: 0, hasMore: false });
@@ -2113,7 +2115,7 @@ function ModelDetailPage({ slug, user, language, onNavigate, onUserChange, asset
         setDownloadProtection(data.downloadProtection || { enabled: false, siteKey: "", action: "" });
       })
       .catch((err) => {
-        if (active) setError(err.message);
+        if (active && !bootstrap) setError(err.message);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -2131,6 +2133,10 @@ function ModelDetailPage({ slug, user, language, onNavigate, onUserChange, asset
       active = false;
     };
   }, [slug, assetType, segment]);
+
+  useEffect(() => {
+    if (!loading && (!model || model.slug === slug)) applyMarketplaceAssetSeo(model, assetType);
+  }, [loading, model, slug, assetType]);
 
   useEffect(() => {
     if (loading) return undefined;
