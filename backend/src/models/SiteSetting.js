@@ -152,6 +152,8 @@ const siteSettingSchema = new mongoose.Schema(
     getlinkRedownloadLimit: { type: Number, default: 5 },
     marketplaceModelCreditPrice: { type: Number, default: 5, min: 1, max: 100000 },
     marketplaceSceneCreditPrice: { type: Number, default: 25, min: 1, max: 100000 },
+    imageSearchFreeDailyLimit: { type: Number, default: 10, min: 0, max: 100000, validate: Number.isSafeInteger },
+    imageSearchProDailyLimit: { type: Number, default: 150, min: 0, max: 100000, validate: Number.isSafeInteger },
     archiveCommentEnabled: { type: Boolean, default: false },
     archiveCommentText: { type: String, default: "3dipl.org", maxlength: 4096 },
     archiveTextFileEnabled: { type: Boolean, default: false },

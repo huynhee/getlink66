@@ -8,6 +8,7 @@ import AdminMarketplace from "../components/AdminMarketplace.jsx";
 import AdminPluginReleases from "../components/AdminPluginReleases.jsx";
 import AdminTimoPayments from "../components/AdminTimoPayments.jsx";
 import AdminPaymentProvider from "../components/AdminPaymentProvider.jsx";
+import AdminImageSearchSettings from "../components/AdminImageSearchSettings.jsx";
 import CoinAmount from "../components/CoinAmount.jsx";
 import Pagination from "../components/Pagination.jsx";
 import SubscriptionSchedule from "../components/SubscriptionSchedule.jsx";
@@ -174,6 +175,8 @@ const defaultSiteSettings = {
   footerTaglineEn: "24/7 support",
   marketplaceModelCreditPrice: 5,
   marketplaceSceneCreditPrice: 25,
+  imageSearchFreeDailyLimit: 10,
+  imageSearchProDailyLimit: 150,
   threed66GetlinkConcurrency: 1,
   threed66PreviewConcurrency: 1,
   threed66RefreshConcurrency: 1,
@@ -3747,6 +3750,11 @@ export default function Admin({ user, language = "vi" }) {
       {activeSection === "general" && generalSection === "users" && (
         <section className="panel">
           <h2><Users size={20} /> {l("Quản lý người dùng", "Manage users")}</h2>
+          <AdminImageSearchSettings language={language} settings={siteSettings} ready={siteSettingsReady}
+            onSaved={(updated) => {
+              setSiteSettings((current) => ({ ...current, ...updated }));
+              if (userDetail) void loadUserDetail(userDetail.user);
+            }} />
           <div className="adminTableToolbar">
             <label className="adminSearchField">
               <Search size={15} />
@@ -3841,7 +3849,8 @@ export default function Admin({ user, language = "vi" }) {
                 <div className="adminDetailCard">
                   <span>{l("Tìm ảnh hôm nay", "Image search today")}</span>
                   <strong>
-                    {Number(userQuota?.imageSearch?.used || 0).toLocaleString(locale)}/{Number(userQuota?.imageSearch?.limit || 0).toLocaleString(locale)}
+                    {userDetail.user?.role === "admin" ? l("Không giới hạn", "Unlimited")
+                      : `${Number(userQuota?.imageSearch?.used || 0).toLocaleString(locale)}/${Number(userQuota?.imageSearch?.limit || 0).toLocaleString(locale)}`}
                   </strong>
                   <small>{userQuota?.resetAt ? `${l("Reset", "Reset")} ${new Date(userQuota.resetAt).toLocaleString(locale)}` : ""}</small>
                 </div>

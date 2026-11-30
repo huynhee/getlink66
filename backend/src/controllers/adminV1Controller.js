@@ -23,6 +23,7 @@ import { buildUserTimeline } from "../utils/timelineService.js";
 import { isSafeId, limitedString, rejectUnknownKeys } from "../utils/validators.js";
 import { hydrateAtlasUserField } from "../utils/crossDatabaseHydration.js";
 import { marketplacePublicDeletionQuery } from "../utils/marketplaceDeletionService.js";
+import { imageSearchDailyLimit } from "../utils/imageSearchQuotaSettings.js";
 
 const ADMIN_PAGE_SIZE = 20;
 
@@ -338,13 +339,13 @@ export async function adminUserQuota(req, res, next) {
     if (!user) return res.status(404).json({ message: "User not found" });
     const dayKey = vietnamDayKey();
     const tier = isProActive(user) ? "member" : "free";
-    const [downloadQuota, imageQuota] = await Promise.all([
+    const [downloadQuota, imageQuota, imageLimit] = await Promise.all([
       DailyDownloadQuota.findOne({ dayKey, userId: user._id, tier }).lean(),
       DailyImageSearchQuota.findOne({ dayKey, userId: user._id, tier: tier === "member" ? "member" : "free" }).lean(),
+      imageSearchDailyLimit(user.role === "admin" ? "admin" : tier),
     ]);
     const baseDownloadLimit = tier === "member" ? Number(user.proDailyDownloadLimit || 100) : 5;
     const downloadLimit = baseDownloadLimit + Number(downloadQuota?.bonusLimit || 0);
-    const imageLimit = tier === "member" ? 150 : 10;
     res.json({
       quota: {
         dayKey,

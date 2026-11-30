@@ -22,6 +22,7 @@ import {
 } from "../utils/storageProvider.js";
 import { marketplaceTurnstileConfig, verifyMarketplaceTurnstile } from "../utils/turnstile.js";
 import { searchMarketplaceImage } from "../utils/marketplaceImageSearchProvider.js";
+import { imageSearchDailyLimit } from "../utils/imageSearchQuotaSettings.js";
 import { marketplaceHomeRecommendations } from "../utils/marketplaceRecommendationService.js";
 import { getMarketplaceRecommendationsV3 } from "../utils/marketplaceRecommendationV3.js";
 import { marketplaceActorKeyFromRequest } from "../utils/marketplaceBehaviorService.js";
@@ -66,8 +67,6 @@ import {
 } from "../utils/marketplaceSearchAnalytics.js";
 
 const PAGE_SIZE = 60;
-const IMAGE_SEARCH_FREE_LIMIT = 10;
-const IMAGE_SEARCH_PRO_LIMIT = 150;
 const MAX_IMAGE_SEARCH_BYTES = 512 * 1024;
 const featuredRecommendationTasks = new Map();
 const MARKETPLACE_PUBLIC_LIST_FIELDS = [
@@ -1101,11 +1100,6 @@ function imageSearchTier(req) {
   return isProActive(req.user) ? "member" : "free";
 }
 
-function imageSearchLimit(tier) {
-  if (tier === "admin") return Number.MAX_SAFE_INTEGER;
-  return tier === "member" ? IMAGE_SEARCH_PRO_LIMIT : IMAGE_SEARCH_FREE_LIMIT;
-}
-
 function parseImageSearchPayload(body = {}) {
   const imageData = String(body.imageData || "");
   const match = imageData.match(/^data:image\/(png|jpe?g|webp);base64,([a-zA-Z0-9+/=]+)$/);
@@ -1128,15 +1122,14 @@ function parseImageSearchPayload(body = {}) {
   };
 }
 
-async function assertImageSearchQuotaAvailable(req, tier) {
-  const limit = imageSearchLimit(tier);
+async function assertImageSearchQuotaAvailable(req, tier, limit) {
   if (tier === "admin") return;
   const current = await DailyImageSearchQuota.findOne({
     dayKey: vietnamDayKey(),
     userId: req.user._id,
     tier,
   });
-  if (current && Number(current.count || 0) >= limit) {
+  if (Number(current?.count || 0) >= limit) {
     const error = new Error(`Daily image search quota exceeded for ${tier}.`);
     error.status = 429;
     error.details = { limit, resetAt: nextVietnamReset() };
@@ -1144,15 +1137,14 @@ async function assertImageSearchQuotaAvailable(req, tier) {
   }
 }
 
-async function chargeImageSearchQuota(req, tier, imageHash) {
-  const limit = imageSearchLimit(tier);
+async function chargeImageSearchQuota(req, tier, imageHash, limit) {
   if (tier === "admin") return { limit, remaining: limit, resetAt: nextVietnamReset() };
 
   const dayKey = vietnamDayKey();
   const resetAt = nextVietnamReset();
   const query = { dayKey, userId: req.user._id, tier };
   const current = await DailyImageSearchQuota.findOne(query);
-  if (current && Number(current.count || 0) >= limit) {
+  if (Number(current?.count || 0) >= limit) {
     const error = new Error(`Daily image search quota exceeded for ${tier}.`);
     error.status = 429;
     error.details = { limit, resetAt };
@@ -1194,7 +1186,8 @@ export async function searchMarketplaceByImage(req, res, next) {
     const requestedLimit = Number(req.body.limit || PAGE_SIZE);
     const limit = Math.min(60, Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : PAGE_SIZE));
     const accessType = String(req.body.accessType || "").trim();
-    await assertImageSearchQuotaAvailable(req, tier);
+    const dailyLimit = await imageSearchDailyLimit(tier);
+    await assertImageSearchQuotaAvailable(req, tier, dailyLimit);
     const searchResult = await searchMarketplaceImage({
       imageData: image.imageData,
       imageHash: image.imageHash,
@@ -1234,7 +1227,7 @@ export async function searchMarketplaceByImage(req, res, next) {
     }
     models.sort((left, right) => modelRank(left).index - modelRank(right).index);
     const visibleModels = models.slice(0, limit);
-    const quota = await chargeImageSearchQuota(req, tier, image.imageHash);
+    const quota = await chargeImageSearchQuota(req, tier, image.imageHash, dailyLimit);
 
     const assets = visibleModels.map((model) => ({
         ...publicModel(model, { previewLimit: 1 }),

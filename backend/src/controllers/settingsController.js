@@ -4,6 +4,7 @@ import { limitedString, rejectUnknownKeys, sanitizeHtml } from "../utils/validat
 import { invalidateMarketplacePricingCache } from "../utils/marketplacePricingService.js";
 import { REFERRAL_REWARD_FIELDS, validReferralRewardAmount } from "../utils/referralRewardSettings.js";
 import { required3D66AccountMarker } from "../utils/3d66CleanLink.js";
+import { IMAGE_SEARCH_QUOTA_FIELDS, validImageSearchLimit } from "../utils/imageSearchQuotaSettings.js";
 
 const REFERRAL_MODES = ["both", "referrer_only", "off"];
 const THREED66_MODEL_RESOLVE_MODES = ["search", "footprint", "direct", "collection", "rewritten_footprint", "hybrid"];
@@ -317,6 +318,8 @@ const defaultSettings = {
   getlinkRedownloadLimit: Number(process.env.GETLINK_REDOWNLOAD_LIMIT || 5),
   marketplaceModelCreditPrice: 5,
   marketplaceSceneCreditPrice: 25,
+  imageSearchFreeDailyLimit: 10,
+  imageSearchProDailyLimit: 150,
   getlinkDetailRetentionDaysAfterExpiry: 1,
   getlinkHistoryRetentionDaysAfterExpiry: 365,
   marketplaceDownloadHistoryRetentionDays: 365,
@@ -719,6 +722,7 @@ export async function updateSettings(req, res, next) {
       "getlinkRedownloadLimit",
       "marketplaceModelCreditPrice",
       "marketplaceSceneCreditPrice",
+      ...Object.keys(IMAGE_SEARCH_QUOTA_FIELDS),
       "getlinkDetailRetentionDaysAfterExpiry",
       "getlinkHistoryRetentionDaysAfterExpiry",
       "marketplaceDownloadHistoryRetentionDays",
@@ -731,6 +735,12 @@ export async function updateSettings(req, res, next) {
     }
 
     const update = {};
+    for (const field of Object.keys(IMAGE_SEARCH_QUOTA_FIELDS)) {
+      if (req.body[field] !== undefined && !validImageSearchLimit(req.body[field], field)) {
+        return res.status(400).json({ code: "INVALID_IMAGE_SEARCH_LIMIT", field,
+          message: "Daily image search limits must be whole numbers between 0 and 100000." });
+      }
+    }
     if (req.body.threed66RequiredAccountMarker !== undefined
       && (typeof req.body.threed66RequiredAccountMarker !== "string" || !/^\d{6,12}$/.test(req.body.threed66RequiredAccountMarker.trim()))) {
       return res.status(400).json({ code: "INVALID_THREED66_ACCOUNT_MARKER", message: "The 3D66 account marker must contain 6-12 digits." });
@@ -752,6 +762,10 @@ export async function updateSettings(req, res, next) {
     }
     fields.forEach((field) => {
       if (req.body[field] === undefined) return;
+      if (IMAGE_SEARCH_QUOTA_FIELDS[field]) {
+        update[field] = Number(req.body[field]);
+        return;
+      }
       if (REFERRAL_REWARD_FIELDS[field]) {
         update[field] = Number(req.body[field]);
         return;
